@@ -156,6 +156,9 @@ your system, and rescan the plug-ins in your host:
 | macOS   | `~/Library/Audio/Plug-Ins/VST3/` |
 | Windows | `C:\Program Files\Common Files\VST3\` |
 
+On Windows, the plug-in needs no Visual C++ redistributable (the C++ runtime
+is linked into the plug-in).
+
 ### Running on macOS
 
 The macOS package is a universal binary (Apple silicon and Intel) for macOS 11

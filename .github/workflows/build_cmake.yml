@@ -139,6 +139,26 @@ jobs:
           vtool -show-build "$b/Contents/MacOS/avnd_hasegawa"
           codesign --verify --strict --verbose=2 "$b"
 
+      # Fail the Windows job unless the bundle holds the plug-in binary only,
+      # exports the VST3 entry points, and needs no Visual C++ redistributable
+      # (the runtime is linked statically). Dash-style options keep Git Bash
+      # from rewriting them as paths.
+      - name: Check Windows bundle
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          b="$(find build -type d -name avnd_hasegawa.vst3 -not -path '*/vst3sdk/*' | head -1)"
+          find "$b" -print
+          test "$(find "$b" -type f)" = "$b/Contents/x86_64-win/avnd_hasegawa.vst3"
+          dll="$b/Contents/x86_64-win/avnd_hasegawa.vst3"
+          dumpbin -nologo -exports "$dll" | tee exports.txt
+          for sym in GetPluginFactory InitDll ExitDll; do grep -qw "$sym" exports.txt; done
+          dumpbin -nologo -dependents "$dll" | tee deps.txt
+          if grep -iqE 'vcruntime|msvcp|ucrtbase|api-ms-win-crt' deps.txt; then
+            echo "The plug-in depends on the Visual C++ runtime DLLs"; exit 1
+          fi
+
       - name: Package VST3
         shell: bash
         run: |

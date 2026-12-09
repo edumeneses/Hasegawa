@@ -94,6 +94,15 @@ if(UNIX AND NOT APPLE AND VST3_SDK_ROOT AND TARGET avnd_hasegawa_vst3)
   target_link_options(avnd_hasegawa_vst3 PRIVATE "-Wl,--no-undefined")
 endif()
 
+# On Windows, the MSVC linker writes an import library (.lib) and an exports
+# file (.exp) into the target's ARCHIVE_OUTPUT_DIRECTORY, which Avendish sets
+# to the bundle's Contents/x86_64-win folder. Hosts do not use them, so write
+# them to the build folder and leave the plug-in binary alone in the bundle.
+if(WIN32 AND TARGET avnd_hasegawa_vst3)
+  set_target_properties(avnd_hasegawa_vst3 PROPERTIES
+    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/vst3_implib")
+endif()
+
 # On macOS, Avendish links the VST3 binary as a plain module into
 # vst3/<name>.vst3/Contents/MacOS and writes nothing else. The bundle then
 # lacks Info.plist, PkgInfo and a bundle signature, so hosts and Gatekeeper
