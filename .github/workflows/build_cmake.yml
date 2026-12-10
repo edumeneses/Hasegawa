@@ -23,7 +23,7 @@ jobs:
       matrix:
         config:
           - { name: "Linux",   os: ubuntu-24.04,   triple: "linux-x86_64"   }
-          - { name: "macOS",   os: macos-15,       triple: "macos-arm64"    }
+          - { name: "macOS",   os: macos-15,       triple: "macos-universal" }
           - { name: "Windows", os: windows-latest, triple: "windows-x86_64" }
 
     steps:
@@ -84,8 +84,13 @@ jobs:
           EXTRA=()
           # Recent Xcode SDKs no longer transitively provide std::terminate to
           # the VST3 SDK's threadchecker_mac.mm.
+          # Build one universal binary (Apple silicon + Intel) that loads on
+          # macOS 11 and later. Without a deployment target, Apple clang
+          # stamps the runner's SDK version (15.x) as the minimum and older
+          # systems refuse the plug-in.
           if [ "$RUNNER_OS" = "macOS" ]; then
             EXTRA+=( "-DCMAKE_CXX_FLAGS=-include exception" "-DCMAKE_OBJCXX_FLAGS=-include exception" )
+            EXTRA+=( "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 )
           fi
           if [ "$RUNNER_OS" = "Windows" ]; then
             # Ninja + MSVC (cl on PATH via msvc-dev-cmd): flags propagate into
@@ -117,6 +122,42 @@ jobs:
             "${EXTRA[@]}"
 
           cmake --build build --config Release --target avnd_hasegawa_vst3 --parallel
+
+      # Fail the macOS job if the bundle is incomplete: Info.plist, PkgInfo,
+      # both architectures, the deployment target, and a valid signature.
+      - name: Check macOS bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          b=build/vst3/avnd_hasegawa.vst3
+          find "$b" -print
+          plutil -lint "$b/Contents/Info.plist"
+          test "$(cat "$b/Contents/PkgInfo")" = "BNDL????"
+          lipo -archs "$b/Contents/MacOS/avnd_hasegawa"
+          lipo "$b/Contents/MacOS/avnd_hasegawa" -verify_arch arm64 x86_64
+          vtool -show-build "$b/Contents/MacOS/avnd_hasegawa"
+          codesign --verify --strict --verbose=2 "$b"
+
+      # Fail the Windows job unless the bundle holds the plug-in binary only,
+      # exports the VST3 entry points, and needs no Visual C++ redistributable
+      # (the runtime is linked statically). Dash-style options keep Git Bash
+      # from rewriting them as paths.
+      - name: Check Windows bundle
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          b="$(find build -type d -name avnd_hasegawa.vst3 -not -path '*/vst3sdk/*' | head -1)"
+          find "$b" -print
+          test "$(find "$b" -type f)" = "$b/Contents/x86_64-win/avnd_hasegawa.vst3"
+          dll="$b/Contents/x86_64-win/avnd_hasegawa.vst3"
+          dumpbin -nologo -exports "$dll" | tee exports.txt
+          for sym in GetPluginFactory InitDll ExitDll; do grep -qw "$sym" exports.txt; done
+          dumpbin -nologo -dependents "$dll" | tee deps.txt
+          if grep -iqE 'vcruntime|msvcp|ucrtbase|api-ms-win-crt' deps.txt; then
+            echo "The plug-in depends on the Visual C++ runtime DLLs"; exit 1
+          fi
 
       - name: Package VST3
         shell: bash

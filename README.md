@@ -141,6 +141,44 @@ Pre-built VST3 plugins for Windows, Linux and macOS are published as a rolling
 "Continuous build" release. Grab the latest from the
 [Releases page](../../releases/tag/continuous).
 
+We have tested the plugin on Linux only. The macOS and Windows packages come
+from the same CI build, but nobody has loaded them in a host on those systems
+yet. Reports from macOS and Windows users are welcome in the issue tracker.
+
+### Installing
+
+Unzip the archive, copy the `avnd_hasegawa.vst3` folder to the VST3 folder of
+your system, and rescan the plug-ins in your host:
+
+| System  | VST3 folder |
+|---------|-------------|
+| Linux   | `~/.vst3/` |
+| macOS   | `~/Library/Audio/Plug-Ins/VST3/` |
+| Windows | `C:\Program Files\Common Files\VST3\` |
+
+On Windows, the plug-in needs no Visual C++ redistributable (the C++ runtime
+is linked into the plug-in).
+
+### Running on macOS
+
+The macOS package is a universal binary (Apple silicon and Intel) for macOS 11
+and later. It carries an ad-hoc signature only (Apple has not notarized it).
+macOS therefore quarantines the bundle after a browser download, and the host
+may block it or show a Gatekeeper warning. Clear the quarantine flag once,
+after copying the bundle, and rescan the plug-ins:
+
+```bash
+xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/avnd_hasegawa.vst3
+```
+
+If the host still skips the plug-in, check the signature and the architectures
+from Terminal and include the output in your report:
+
+```bash
+codesign --verify --verbose=2 ~/Library/Audio/Plug-Ins/VST3/avnd_hasegawa.vst3
+lipo -archs ~/Library/Audio/Plug-Ins/VST3/avnd_hasegawa.vst3/Contents/MacOS/avnd_hasegawa
+```
+
 ## Build
 
 `CMakeLists.txt` follows the upstream template (`avnd_addon_init` /
@@ -162,6 +200,16 @@ cmake --build build --target avnd_hasegawa_vst3
 ```
 
 The compiled VST3 bundle is written under `build/vst3/avnd_hasegawa.vst3`.
+
+On macOS, Avendish also writes `Contents/Info.plist` and `Contents/PkgInfo`
+and signs the bundle ad-hoc after each link. Add the following options to the
+configure step as needed:
+
+- `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"` for a universal binary.
+- `-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0` so the plug-in loads on macOS 11 and
+  later (Apple clang otherwise sets the minimum to the SDK version).
+- `-DAVND_VST3_CODESIGN_IDENTITY="Developer ID Application: ..."` to sign
+  with a certificate, which notarization requires.
 
 The exact, reproducible build for every platform lives in
 [`.github/workflows/build_cmake.yml`](.github/workflows/build_cmake.yml),

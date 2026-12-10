@@ -32,10 +32,13 @@ find_package(Avendish QUIET)
 if(NOT Avendish_FOUND)
   include(FetchContent)
   # TODO: revert to celtera/avendish once the VSTGUI editor
-  # (celtera/avendish#139) and the VST3 list parameters (celtera/avendish#235)
-  # are merged upstream.
-  # Using the fork branch that combines both: the self-contained VSTGUI VST3
-  # editor, with dropdowns for list parameters such as Source.
+  # (celtera/avendish#139) and the VST3 bundle fix (celtera/avendish#242) are
+  # merged upstream. The VST3 list parameters (celtera/avendish#235) are
+  # already merged.
+  # The fork branch combines the three: the self-contained VSTGUI VST3 editor
+  # with dropdowns for list parameters such as Source, and complete VST3
+  # bundles (Info.plist, PkgInfo and signature on macOS, no linker files in
+  # the Windows bundle).
   FetchContent_Declare(
     Avendish
     GIT_REPOSITORY "https://github.com/edumeneses/avendish"
