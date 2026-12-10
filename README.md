@@ -201,14 +201,14 @@ cmake --build build --target avnd_hasegawa_vst3
 
 The compiled VST3 bundle is written under `build/vst3/avnd_hasegawa.vst3`.
 
-On macOS, the build also writes `Contents/Info.plist` and `Contents/PkgInfo`
-and signs the bundle ad-hoc after each link (see `CMakeLists.txt`). Add the
-following options to the configure step as needed:
+On macOS, Avendish also writes `Contents/Info.plist` and `Contents/PkgInfo`
+and signs the bundle ad-hoc after each link. Add the following options to the
+configure step as needed:
 
 - `-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"` for a universal binary.
 - `-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0` so the plug-in loads on macOS 11 and
   later (Apple clang otherwise sets the minimum to the SDK version).
-- `-DHASEGAWA_CODESIGN_IDENTITY="Developer ID Application: ..."` to sign
+- `-DAVND_VST3_CODESIGN_IDENTITY="Developer ID Application: ..."` to sign
   with a certificate, which notarization requires.
 
 The exact, reproducible build for every platform lives in

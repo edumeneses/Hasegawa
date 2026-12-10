@@ -32,10 +32,13 @@ find_package(Avendish QUIET)
 if(NOT Avendish_FOUND)
   include(FetchContent)
   # TODO: revert to celtera/avendish once the VSTGUI editor
-  # (celtera/avendish#139) and the VST3 list parameters (celtera/avendish#235)
-  # are merged upstream.
-  # Using the fork branch that combines both: the self-contained VSTGUI VST3
-  # editor, with dropdowns for list parameters such as Source.
+  # (celtera/avendish#139) and the VST3 bundle fix (celtera/avendish#242) are
+  # merged upstream. The VST3 list parameters (celtera/avendish#235) are
+  # already merged.
+  # The fork branch combines the three: the self-contained VSTGUI VST3 editor
+  # with dropdowns for list parameters such as Source, and complete VST3
+  # bundles (Info.plist, PkgInfo and signature on macOS, no linker files in
+  # the Windows bundle).
   FetchContent_Declare(
     Avendish
     GIT_REPOSITORY "https://github.com/edumeneses/avendish"
@@ -92,48 +95,4 @@ if(UNIX AND NOT APPLE AND VST3_SDK_ROOT AND TARGET avnd_hasegawa_vst3)
   target_sources(avnd_hasegawa_vst3
     PRIVATE "${VST3_SDK_ROOT}/pluginterfaces/base/funknown.cpp")
   target_link_options(avnd_hasegawa_vst3 PRIVATE "-Wl,--no-undefined")
-endif()
-
-# On Windows, the MSVC linker writes an import library (.lib) and an exports
-# file (.exp) into the target's ARCHIVE_OUTPUT_DIRECTORY, which Avendish sets
-# to the bundle's Contents/x86_64-win folder. Hosts do not use them, so write
-# them to the build folder and leave the plug-in binary alone in the bundle.
-if(WIN32 AND TARGET avnd_hasegawa_vst3)
-  set_target_properties(avnd_hasegawa_vst3 PROPERTIES
-    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/vst3_implib")
-endif()
-
-# On macOS, Avendish links the VST3 binary as a plain module into
-# vst3/<name>.vst3/Contents/MacOS and writes nothing else. The bundle then
-# lacks Info.plist, PkgInfo and a bundle signature, so hosts and Gatekeeper
-# reject it. Make the module a CMake CFBundle (CMake then writes
-# Contents/Info.plist from our template), add PkgInfo, and sign the whole
-# bundle after each link. The default identity "-" is an ad-hoc signature.
-# Pass -DHASEGAWA_CODESIGN_IDENTITY="Developer ID Application: ..." to sign
-# with a certificate (needed for notarization).
-if(APPLE AND TARGET avnd_hasegawa_vst3)
-  set(HASEGAWA_CODESIGN_IDENTITY "-" CACHE STRING
-    "codesign identity for the macOS VST3 bundle (- for ad-hoc)")
-  set(HASEGAWA_BUNDLE_VERSION "1.0")
-  set_target_properties(avnd_hasegawa_vst3 PROPERTIES
-    BUNDLE TRUE
-    BUNDLE_EXTENSION vst3
-    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/vst3"
-    MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/cmake/VST3Info.plist.in"
-    MACOSX_BUNDLE_BUNDLE_NAME "Hasegawa"
-    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.edumeneses.hasegawa.vst3"
-    MACOSX_BUNDLE_BUNDLE_VERSION "${HASEGAWA_BUNDLE_VERSION}"
-    MACOSX_BUNDLE_SHORT_VERSION_STRING "${HASEGAWA_BUNDLE_VERSION}")
-  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/vst3_PkgInfo" "BNDL????")
-  set(_hasegawa_codesign_flags --force --sign "${HASEGAWA_CODESIGN_IDENTITY}")
-  if(NOT HASEGAWA_CODESIGN_IDENTITY STREQUAL "-")
-    list(APPEND _hasegawa_codesign_flags --options runtime --timestamp)
-  endif()
-  add_custom_command(TARGET avnd_hasegawa_vst3 POST_BUILD
-    COMMAND "${CMAKE_COMMAND}" -E copy
-            "${CMAKE_CURRENT_BINARY_DIR}/vst3_PkgInfo"
-            "$<TARGET_BUNDLE_CONTENT_DIR:avnd_hasegawa_vst3>/PkgInfo"
-    COMMAND codesign ${_hasegawa_codesign_flags}
-            "$<TARGET_BUNDLE_DIR:avnd_hasegawa_vst3>"
-    VERBATIM)
 endif()
